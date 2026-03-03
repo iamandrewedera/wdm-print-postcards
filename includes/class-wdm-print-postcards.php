@@ -178,7 +178,7 @@ class WDM_Print_Postcards {
 		$product_cache    = array();
 
 		foreach ( $orders as $order ) {
-			$delivery_date = $order->get_meta( '_delivery_date' );
+            $delivery_date = get_post_meta($order->get_id(), '_delivery_date', true);
 
 			// Apply date filter.
 			if ( $date_filter ) {
@@ -224,7 +224,7 @@ class WDM_Print_Postcards {
 					'message'       => $item->get_meta( 'Postcard message' ),
 					'printed_at'    => $printed_at,
 					'product_id'    => $product_id,
-					'product_name'  => $label ? $label : $name,
+					'product_name'  => $postcard_type,
 					'width_mm'      => $width_mm,
 					'height_mm'     => $height_mm,
 				);
