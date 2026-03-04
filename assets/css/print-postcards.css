@@ -1,5 +1,6 @@
 /* ==========================================================================
    WDM Print Postcards — screen + print styles
+   Matches layout values from the original print-cards-new.phtml
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -35,9 +36,20 @@
 	width: 130px;
 }
 
-.wdm-print-controls__scale-input {
-	width: 68px;
+.wdm-print-controls__scale-input,
+.wdm-print-controls__range-input {
+	width: 80px;
 	text-align: center;
+}
+
+.wdm-print-controls__range-wrap {
+	display: none;
+	align-items: center;
+	gap: 6px;
+}
+
+.wdm-print-controls__range-wrap.is-visible {
+	display: flex;
 }
 
 .wdm-print-controls__actions {
@@ -53,39 +65,47 @@
 }
 
 /* --------------------------------------------------------------------------
-   Print wrap — the container that holds page groups
+   Print wrap — outer container for all page groups
    -------------------------------------------------------------------------- */
 
 .wdm-print-wrap {
-	margin-top: 20px;
-}
-
-/* A logical "sheet" group — cards of the same product type */
-.wdm-print-page {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
-	padding: 10px 0;
-	margin-bottom: 10px;
+	overflow: hidden;
+	margin-left: -19px;
+	margin-right: -19px;
 }
 
 /* --------------------------------------------------------------------------
-   Individual postcard
+   Print page — a logical sheet group (cards of same product type)
+   Clearfix needed because cards use float: left
+   -------------------------------------------------------------------------- */
+
+.wdm-print-page::after {
+	content: '';
+	display: table;
+	clear: both;
+}
+
+.wdm-print-page {
+	border-bottom: 3px solid black;
+	margin-bottom: 10px;
+	padding-bottom: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   Individual postcard card
+   Matches .print-cards-page .card from original
    -------------------------------------------------------------------------- */
 
 .wdm-pcard {
+	width: 214px;
+	height: 283px;
+	border: 1px dashed #ccc;
+	float: left;
+	margin: 25px;
+	margin-top: 60px;
 	position: relative;
 	box-sizing: border-box;
 	background: #fff;
-	border: 1px solid #ccc;
-	padding: 4px;
-	display: inline-flex;
-	flex-direction: column;
-	font-family: 'Georgia', serif;
-	cursor: default;
-	/* Default fallback size; overridden per-product via inline <style> */
-	width: 100mm;
-	height: 150mm;
 }
 
 /* Already-printed cards get a subtle tint on screen */
@@ -94,196 +114,207 @@
 }
 
 /* --------------------------------------------------------------------------
-   Card header — name, order ID, date
+   Card header (purchase-top) — sits ABOVE the card, connected by border-top
+   Matches .print-cards-page .card .purchase-top
    -------------------------------------------------------------------------- */
 
 .wdm-pcard__header {
-	font-size: 10px;
-	line-height: 1.3;
-	padding: 0 2px 3px;
-	border-bottom: 1px dashed #ccc;
-	margin-bottom: 4px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	text-align: center;
+	font-size: 20px;
+	width: 214px; /* overridden per-product to match card width */
+	position: absolute;
+	margin-top: -50px;
+	border-top: 2px solid black;
+	padding-top: 10px;
+}
+
+.wdm-pcard__header b {
+	font-size: 12px;
 }
 
 /* --------------------------------------------------------------------------
-   Corner decorations
+   Corner decorations — using same margin approach as original
+   Matches .print-cards-page .card .corn-*
    -------------------------------------------------------------------------- */
 
 .wdm-pcard__corn {
 	position: absolute;
-	width: 6px;
-	height: 6px;
-	border-color: #555;
-	border-style: solid;
+	width: 15px;
+	height: 15px;
+	border: 1px solid black;
 }
 
+/* Left-top: transparent left + top sides → opens to bottom-right */
 .wdm-pcard__corn-lt {
-	top: 0; left: 0;
-	border-width: 2px 0 0 2px;
+	margin: -7px 0 0 -8px;
+	border-left-color: transparent;
+	border-top-color: transparent;
 }
 
+/* Right-top: transparent right + top sides → opens to bottom-left */
+/* margin-left overridden per-product: card_w + 5 */
 .wdm-pcard__corn-rt {
-	top: 0;
-	/* left set per product via inline <style> */
-	border-width: 2px 2px 0 0;
+	margin: -7px 0 0 204px;
+	border-right-color: transparent;
+	border-top-color: transparent;
 }
 
+/* Left-bottom: transparent left + bottom sides → opens to top-right */
+/* margin-top overridden per-product: card_h + 2 */
 .wdm-pcard__corn-lb {
-	/* top set per product via inline <style> */
-	left: 0;
-	border-width: 0 0 2px 2px;
+	margin: 273px 0 0 -8px;
+	border-left-color: transparent;
+	border-bottom-color: transparent;
 }
 
+/* Right-bottom: transparent right + bottom sides → opens to top-left */
+/* margin-top and margin-left overridden per-product */
 .wdm-pcard__corn-rb {
-	/* top + left set per product via inline <style> */
-	border-width: 0 2px 2px 0;
+	margin: 273px 0 0 204px;
+	border-right-color: transparent;
+	border-bottom-color: transparent;
 }
 
 /* --------------------------------------------------------------------------
-   Card body — message text
+   Card content area
+   Matches .print-cards-page .card .content
    -------------------------------------------------------------------------- */
 
 .wdm-pcard__body {
-	flex: 1;
-	overflow: hidden;
+	box-sizing: border-box;
+	width: 171px;   /* overridden per-product: card_w - 3 */
+	height: 244px;  /* overridden per-product: card_h - 5 */
+	position: absolute;
+	border: 1px solid #eee;
+	margin: 20px 0 0 20px;
+	padding: 0;
+	text-align: center;
 	display: flex;
-	align-items: flex-start;
-	/* width/height overridden per product via inline <style> */
+	align-items: center;      /* vertical center */
+	justify-content: center;  /* horizontal center */
+	overflow: hidden;
 }
 
+/* --------------------------------------------------------------------------
+   Editable message text
+   Matches .print-cards-page .card .content .text .edit
+   -------------------------------------------------------------------------- */
+
 .wdm-pcard__text {
-	width: 100%;
+	font-family: Calibri, 'Calibri Light', Georgia, sans-serif;
+	font-style: italic;
 	font-size: 14px;
 	line-height: 1.5;
 	outline: none;
+	width: 100%;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
 
 /* --------------------------------------------------------------------------
-   Font size +/- controls
+   Font size +/- buttons
+   Matches .print-cards-page .card .font-plus / .font-minus
    -------------------------------------------------------------------------- */
 
 .wdm-pcard__font-plus,
 .wdm-pcard__font-minus {
+	box-sizing: border-box;
+	width: 30px;
+	height: 30px;
 	position: absolute;
-	bottom: 4px;
-	width: 18px;
-	height: 18px;
-	line-height: 16px;
-	text-align: center;
-	background: #f0f0f0;
-	border: 1px solid #bbb;
-	border-radius: 3px;
+	color: white;
 	cursor: pointer;
-	font-size: 14px;
-	font-weight: bold;
 	user-select: none;
-	z-index: 2;
-	color: #333;
+	text-align: center;
 }
 
-.wdm-pcard__font-plus  { right: 24px; }
-.wdm-pcard__font-minus { right: 4px;  }
+.wdm-pcard__font-plus {
+	background-color: #00a504;
+	font-size: 30px;
+	line-height: 26px;
+	margin: -15px 0 0 123px;
+}
 
-.wdm-pcard__font-plus:hover,
-.wdm-pcard__font-minus:hover {
-	background: #ddd;
+.wdm-pcard__font-minus {
+	background-color: #CC7A7A;
+	font-size: 30px;
+	line-height: 29px;
+	margin: -15px 0 0 64px;
 }
 
 /* ==========================================================================
    PRINT MEDIA — clean layout for window.print()
    ========================================================================== */
 
+/*
+ * Remove browser-generated print headers and footers (page title, URL,
+ * date/time, page numbers). Browsers render these in the @page margin area,
+ * so setting it to 0 eliminates the space they occupy.
+ */
+@page {
+	size: auto;
+	margin: 0;
+}
+
+/*
+ * The print dialog is triggered from a clean new window that contains only
+ * the cards HTML — no WordPress admin chrome.  These rules therefore only
+ * need to style the cards themselves, with no WP-specific overrides required.
+ */
 @media print {
 
-	/* Hide everything except the card wrap */
-	#wdm-print-controls,
-	.wdm-print-controls,
-	#woocommerce-layout__header,
-	#adminmenumain,
-	#adminmenuwrap,
-	#wpadminbar,
-	#wpfooter,
-	#screen-meta,
-	#screen-meta-links,
-	.notice,
-	.update-nag,
-	.updated,
-	h1,
-	h2.nav-tab-wrapper {
-		display: none !important;
-	}
-
-	/* Remove WP admin sidebar body classes offset */
-	#wpcontent,
-	#wpbody,
-	#wpbody-content,
-	.wrap {
+	body {
 		margin: 0 !important;
 		padding: 0 !important;
-	}
-
-	body {
 		background: #fff !important;
 	}
 
-	/* Font size / decoration controls */
+	/* Hide font size controls */
 	.wdm-pcard__font-plus,
 	.wdm-pcard__font-minus {
 		display: none !important;
 	}
 
-	/* The outer wrap */
+	/* Print wrap */
 	.wdm-print-wrap {
 		margin: 0;
-	}
-
-	/* Each product-type page group starts on a new sheet */
-	.wdm-print-page {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 5mm;
-		padding: 5mm;
-		margin: 0;
-		page-break-after: always;
-		break-after: page;
-	}
-
-	/* Last group should not force a trailing blank page */
-	.wdm-print-page:last-child {
-		page-break-after: auto;
-		break-after: auto;
-	}
-
-	/* Cards must not be split across pages */
-	.wdm-pcard {
-		page-break-inside: avoid;
-		break-inside: avoid;
-		border: 1px solid #999;
-		box-shadow: none;
-		/* Scale applied via JS transform on screen; reset for print */
-		transform: none !important;
-		opacity: 1 !important;
-	}
-
-	/* Make text area expand fully */
-	.wdm-pcard__body {
 		overflow: visible;
 	}
 
-	/* Ensure editable border doesn't show */
+	/* Product-type page groups — no break-after to avoid trailing blank page */
+	.wdm-print-page {
+		border-bottom: none;
+		margin: 0;
+		padding: 0;
+		overflow: hidden;
+	}
+
+	/* Only non-first groups get a page break before them */
+	.break-page {
+		page-break-before: always;
+		break-before: page;
+	}
+
+	/* Cards must not split across pages */
+	.wdm-pcard {
+		page-break-inside: avoid;
+		break-inside: avoid;
+		box-shadow: none;
+		transform: none !important;
+		opacity: 1 !important;
+		/* Matches original .content.on-print .card */
+		border: 1px dashed transparent;
+	}
+
+	.wdm-pcard__body {
+		overflow: visible;
+		/* Matches original .content.on-print .card .content */
+		border: 1px dashed transparent;
+	}
+
 	.wdm-pcard__text:focus,
 	.wdm-pcard__text {
 		outline: none;
 		border: none;
-	}
-
-	/* Hide empty-state message */
-	.wdm-print-empty {
-		display: none;
 	}
 }

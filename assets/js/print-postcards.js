@@ -3,7 +3,7 @@
 	'use strict';
 
 	// -------------------------------------------------------------------------
-	// Card scale (mm-sized cards scaled for screen readability)
+	// Card scale (scales cards for screen readability; reset to none on print)
 	// -------------------------------------------------------------------------
 
 	var $scaleInput = $( '#wdm-print-scale' );
@@ -11,8 +11,8 @@
 	function applyScale( pct ) {
 		var scale = pct / 100;
 		$( '.wdm-pcard' ).css( {
-			transform: 'scale(' + scale + ')',
-			transformOrigin: 'top left',
+			transform       : 'scale(' + scale + ')',
+			transformOrigin : 'top left',
 		} );
 	}
 
@@ -20,8 +20,26 @@
 		applyScale( parseInt( $( this ).val(), 10 ) || 100 );
 	} );
 
-	// Apply default scale on load so cards fit the screen comfortably.
+	// Apply default scale on load.
 	applyScale( parseInt( $scaleInput.val(), 10 ) || 100 );
+
+	// -------------------------------------------------------------------------
+	// Show / hide order range inputs based on selected mode
+	// -------------------------------------------------------------------------
+
+	var $modeSelect = $( '#wdm-print-mode' );
+	var $rangeWrap  = $( '#wdm-range-wrap' );
+
+	function syncRangeVisibility() {
+		if ( $modeSelect.val() === 'order_range' ) {
+			$rangeWrap.addClass( 'is-visible' );
+		} else {
+			$rangeWrap.removeClass( 'is-visible' );
+		}
+	}
+
+	$modeSelect.on( 'change', syncRangeVisibility );
+	syncRangeVisibility(); // run on page load in case PHP already set is-visible
 
 	// -------------------------------------------------------------------------
 	// Font-size adjustment per card
@@ -43,17 +61,49 @@
 	}
 
 	// -------------------------------------------------------------------------
-	// Print
+	// Print — opens a minimal new window with just the cards so that
+	// WordPress admin chrome, body margins and hidden-but-space-occupying
+	// elements can never cause a trailing blank page.
 	// -------------------------------------------------------------------------
 
 	$( '#wdm-btn-print' ).on( 'click', function () {
-		// Reset scale so cards print at true mm dimensions.
-		$( '.wdm-pcard' ).css( { transform: 'none', transformOrigin: '' } );
-		window.print();
-		// Restore scale after print dialog closes.
+		var wrapEl = document.getElementById( 'wdm-print-wrap' );
+		if ( ! wrapEl ) {
+			return;
+		}
+
+		// Grab the inline <style> block that contains the per-product px sizes.
+		var inlineStyles = '';
+		document.querySelectorAll( 'style' ).forEach( function ( el ) {
+			if ( el.textContent.indexOf( 'wdm-pcard' ) !== -1 ) {
+				inlineStyles += '<style>' + el.textContent + '</style>';
+			}
+		} );
+
+		var printWin = window.open( '', '_blank', 'width=1024,height=768' );
+		if ( ! printWin ) {
+			alert( 'Please allow pop-ups for this page to use the print function.' );
+			return;
+		}
+
+		printWin.document.write(
+			'<!DOCTYPE html><html><head>' +
+			'<meta charset="UTF-8">' +
+			'<title>Print Cards</title>' +
+			'<link rel="stylesheet" href="' + wdmPrintPostcards.cssUrl + '">' +
+			inlineStyles +
+			'</head><body>' +
+			'<div class="wdm-print-wrap">' + wrapEl.innerHTML + '</div>' +
+			'</body></html>'
+		);
+		printWin.document.close();
+		printWin.focus();
+
+		// Give the external stylesheet time to load before opening the print dialog.
 		setTimeout( function () {
-			applyScale( parseInt( $scaleInput.val(), 10 ) || 100 );
-		}, 500 );
+			printWin.print();
+			// Do not auto-close — let the user dismiss the dialog first.
+		}, 400 );
 	} );
 
 	// -------------------------------------------------------------------------
@@ -71,22 +121,23 @@
 		$.post(
 			wdmPrintPostcards.ajaxUrl,
 			{
-				action: 'wdm_mark_postcards_printed',
-				nonce:  wdmPrintPostcards.nonce,
-				items:  wdmPrintItemIds,
+				action : 'wdm_mark_postcards_printed',
+				nonce  : wdmPrintPostcards.nonce,
+				items  : wdmPrintItemIds,
 			},
 			function ( response ) {
 				if ( response.success ) {
-					// Visually mark cards as done.
 					$( '.wdm-pcard' ).attr( 'data-printed', '1' );
 					$btn.text( response.data.message );
-					// Auto-reload to refresh the list after a moment.
 					setTimeout( function () {
 						window.location.reload();
 					}, 1500 );
 				} else {
-					alert( response.data && response.data.message ? response.data.message : 'Error' );
-					$btn.prop( 'disabled', false ).text( wdmPrintPostcards.markBtnLabel );
+					var msg = response.data && response.data.message ? response.data.message : 'Error';
+					alert( msg );
+					$btn.prop( 'disabled', false ).text(
+						wdmPrintPostcards.markedMsg || 'Mark all on this page as printed'
+					);
 				}
 			},
 			'json'
