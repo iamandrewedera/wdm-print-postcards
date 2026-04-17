@@ -31,12 +31,7 @@ class WDM_Print_Postcards {
 
 		// AJAX handlers.
 		add_action( 'wp_ajax_wdm_mark_postcards_printed', array( __CLASS__, 'ajax_mark_as_printed' ) );
-
-		// Order admin: message override metabox.
-		add_action( 'add_meta_boxes', array( __CLASS__, 'register_order_metabox' ) );
-		add_action( 'woocommerce_process_shop_order_meta', array( __CLASS__, 'save_order_metabox' ), 10, 2 );
-		// Legacy fallback for older WC without woocommerce_process_shop_order_meta.
-		add_action( 'save_post_shop_order', array( __CLASS__, 'save_order_metabox_legacy' ), 10, 1 );
+		add_action( 'wp_ajax_wdm_save_postcard_message',  array( __CLASS__, 'ajax_save_message' ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -199,7 +194,7 @@ class WDM_Print_Postcards {
 				}
 			}
 
-			$delivery_date = get_post_meta( $order_id, '_delivery_date', true );
+			$delivery_date = $order->get_meta( '_delivery_date', true );
 
 			// Apply date filter.
 			if ( $date_filter ) {
@@ -210,7 +205,8 @@ class WDM_Print_Postcards {
 
 			foreach ( $order->get_items() as $item_id => $item ) {
 				$postcard_type = $item->get_meta( 'Postcard type' );
-				if ( 'art' !== $postcard_type ) {
+                $type = in_array( $postcard_type, [ 'none', 'free', 'art' ], true ) ? $postcard_type : 'none';
+				if ( 'none' === $type ) {
 					continue;
 				}
 
@@ -220,6 +216,14 @@ class WDM_Print_Postcards {
 				if ( 'notprinted' === $mode && $printed_at ) {
 					continue;
 				}
+
+                // Use admin override message if set, otherwise fall back to customer message.
+                $override_message = wc_get_order_item_meta( $item_id, '_wdm_postcard_message_override', true );
+                $message          = ( $override_message !== '' && $override_message !== false ) ? $override_message : $item->get_meta( 'Postcard message' );
+
+                if ( '' === $message ) {
+                    continue;
+                }
 
 				$product_id = $item->get_product_id();
 
@@ -235,12 +239,6 @@ class WDM_Print_Postcards {
 
 				if ( $width_mm  <= 0 ) { $width_mm  = 100; }
 				if ( $height_mm <= 0 ) { $height_mm = 150; }
-
-				// Use admin override message if set, otherwise fall back to customer message.
-				$override_message = wc_get_order_item_meta( $item_id, '_wdm_postcard_message_override', true );
-				$message          = ( $override_message !== '' && $override_message !== false )
-					? $override_message
-					: $item->get_meta( 'Postcard message' );
 
 				$cards[] = array(
 					'item_id'       => $item_id,
@@ -489,6 +487,7 @@ class WDM_Print_Postcards {
 					</div>
 					<div class="wdm-pcard__corn wdm-pcard__corn-lb"></div>
 					<div class="wdm-pcard__corn wdm-pcard__corn-rb"></div>
+					<button type="button" class="wdm-pcard__save-msg"><?php esc_html_e( 'Save message', 'wdm-print-postcards' ); ?></button>
 				</div>
 			<?php endforeach; ?>
 
@@ -547,149 +546,32 @@ class WDM_Print_Postcards {
 	}
 
 	// -------------------------------------------------------------------------
-	// Order admin: postcard message override metabox
+	// AJAX: save postcard message override
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Register the postcard override metabox on the order edit screen.
-	 * Registers for both legacy CPT (shop_order) and HPOS screen ID.
+	 * AJAX handler — save an edited postcard message for a single order item.
 	 */
-	public static function register_order_metabox() {
-		$screens = array( 'shop_order' );
-
-		// Add HPOS screen ID if WooCommerce supports it.
-		if ( function_exists( 'wc_get_page_screen_id' ) ) {
-			$hpos_screen = wc_get_page_screen_id( 'shop-order' );
-			if ( $hpos_screen && ! in_array( $hpos_screen, $screens, true ) ) {
-				$screens[] = $hpos_screen;
-			}
-		}
-
-		foreach ( $screens as $screen ) {
-			add_meta_box(
-				'wdm-postcard-override',
-				__( 'Postcard Message Override', 'wdm-print-postcards' ),
-				array( __CLASS__, 'render_order_metabox' ),
-				$screen,
-				'normal',
-				'default'
-			);
-		}
-	}
-
-	/**
-	 * Render the override metabox content on the order edit page.
-	 *
-	 * @param WP_Post|WC_Order $post_or_order Post object (legacy) or WC_Order (HPOS).
-	 */
-	public static function render_order_metabox( $post_or_order ) {
-		if ( $post_or_order instanceof WP_Post ) {
-			$order = wc_get_order( $post_or_order->ID );
-		} else {
-			$order = $post_or_order;
-		}
-
-		if ( ! $order ) {
-			return;
-		}
-
-		// Find all postcard items in this order.
-		$postcard_items = array();
-		foreach ( $order->get_items() as $item_id => $item ) {
-			if ( 'art' === $item->get_meta( 'Postcard type' ) ) {
-				$postcard_items[ $item_id ] = $item;
-			}
-		}
-
-		if ( empty( $postcard_items ) ) {
-			echo '<p class="description">' . esc_html__( 'No postcard items found in this order.', 'wdm-print-postcards' ) . '</p>';
-			return;
-		}
-
-		wp_nonce_field( 'wdm_postcard_override_' . $order->get_id(), 'wdm_postcard_override_nonce' );
-
-		echo '<table class="widefat" style="margin-top:8px;">';
-		echo '<thead><tr>';
-		echo '<th style="width:160px">' . esc_html__( 'Postcard', 'wdm-print-postcards' ) . '</th>';
-		echo '<th>' . esc_html__( 'Customer message', 'wdm-print-postcards' ) . '</th>';
-		echo '<th>' . esc_html__( 'Print override (leave blank to use customer message)', 'wdm-print-postcards' ) . '</th>';
-		echo '</tr></thead><tbody>';
-
-		foreach ( $postcard_items as $item_id => $item ) {
-			$product          = wc_get_product( $item->get_product_id() );
-			$label            = $product ? trim( (string) $product->get_meta( '_postcard_label', true ) ) : '';
-			$product_name     = $label ? $label : ( $product ? $product->get_name() : '#' . $item->get_product_id() );
-			$customer_message = (string) $item->get_meta( 'Postcard message' );
-			$override         = (string) wc_get_order_item_meta( $item_id, '_wdm_postcard_message_override', true );
-
-			echo '<tr>';
-			printf( '<td><strong>%s</strong><br><small>%s</small></td>', esc_html( $product_name ), esc_html__( 'Item #', 'wdm-print-postcards' ) . $item_id );
-			printf( '<td><em>%s</em></td>', esc_html( $customer_message ? $customer_message : '—' ) );
-			printf(
-				'<td><textarea name="wdm_postcard_override[%d]" rows="3" style="width:100%%;font-family:Calibri,sans-serif;font-style:italic;">%s</textarea></td>',
-				absint( $item_id ),
-				esc_textarea( $override )
-			);
-			echo '</tr>';
-		}
-
-		echo '</tbody></table>';
-		echo '<p class="description" style="margin-top:6px;">' . esc_html__( 'If an override is saved here, it replaces the customer message when printing cards.', 'wdm-print-postcards' ) . '</p>';
-	}
-
-	/**
-	 * Save override messages from the metabox — HPOS-compatible hook.
-	 *
-	 * @param int      $order_id Order ID.
-	 * @param WC_Order $order    Order object (may be null in older WC).
-	 */
-	public static function save_order_metabox( $order_id, $order = null ) {
-		self::do_save_order_metabox( $order_id );
-	}
-
-	/**
-	 * Save override messages — legacy save_post fallback.
-	 *
-	 * @param int $post_id Post ID.
-	 */
-	public static function save_order_metabox_legacy( $post_id ) {
-		// Prevent double-save if woocommerce_process_shop_order_meta already fired.
-		if ( did_action( 'woocommerce_process_shop_order_meta' ) ) {
-			return;
-		}
-		self::do_save_order_metabox( $post_id );
-	}
-
-	/**
-	 * Shared save logic for the override metabox.
-	 *
-	 * @param int $order_id Order / post ID.
-	 */
-	private static function do_save_order_metabox( $order_id ) {
-		// Nonce check.
-		if ( empty( $_POST['wdm_postcard_override_nonce'] ) ) {
-			return;
-		}
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['wdm_postcard_override_nonce'] ) ), 'wdm_postcard_override_' . $order_id ) ) {
-			return;
-		}
-
+	public static function ajax_save_message() {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			return;
+			wp_send_json_error( array( 'message' => __( 'Unauthorized.', 'wdm-print-postcards' ) ), 403 );
 		}
 
-		$overrides = isset( $_POST['wdm_postcard_override'] ) ? (array) $_POST['wdm_postcard_override'] : array();
+		check_ajax_referer( 'wdm_print_postcards', 'nonce' );
 
-		foreach ( $overrides as $item_id => $value ) {
-			$item_id = absint( $item_id );
-			$value   = sanitize_textarea_field( wp_unslash( $value ) );
+		$item_id = isset( $_POST['item_id'] ) ? absint( $_POST['item_id'] ) : 0;
+		$message = isset( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
 
-			if ( $value !== '' ) {
-				wc_update_order_item_meta( $item_id, '_wdm_postcard_message_override', $value );
-			} else {
-				// Empty field = remove override, fall back to customer message.
-				wc_delete_order_item_meta( $item_id, '_wdm_postcard_message_override' );
-			}
+		if ( ! $item_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid item.', 'wdm-print-postcards' ) ) );
 		}
+
+		if ( $message !== '' ) {
+			wc_update_order_item_meta( $item_id, '_wdm_postcard_message_override', $message );
+		} else {
+			wc_delete_order_item_meta( $item_id, '_wdm_postcard_message_override' );
+		}
+
+		wp_send_json_success( array( 'message' => __( 'Saved.', 'wdm-print-postcards' ) ) );
 	}
 }

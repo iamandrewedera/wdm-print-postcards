@@ -107,6 +107,48 @@
 	} );
 
 	// -------------------------------------------------------------------------
+	// Save postcard message override
+	// -------------------------------------------------------------------------
+
+	// Show "Save message" button when text is edited.
+	$( document ).on( 'input', '.wdm-pcard__text', function () {
+		var $btn = $( this ).closest( '.wdm-pcard' ).find( '.wdm-pcard__save-msg' );
+		$btn.show().removeClass( 'is-saved is-error' ).text( 'Save message' ).prop( 'disabled', false );
+	} );
+
+	$( document ).on( 'click', '.wdm-pcard__save-msg', function () {
+		var $btn    = $( this );
+		var $card   = $btn.closest( '.wdm-pcard' );
+		var itemId  = $card.attr( 'data-item-id' );
+		var message = $card.find( '.wdm-pcard__text' ).get( 0 ).innerText.trim();
+
+		$btn.prop( 'disabled', true ).text( '…' );
+
+		$.post(
+			wdmPrintPostcards.ajaxUrl,
+			{
+				action  : 'wdm_save_postcard_message',
+				nonce   : wdmPrintPostcards.nonce,
+				item_id : itemId,
+				message : message,
+			},
+			function ( response ) {
+				if ( response.success ) {
+					$btn.addClass( 'is-saved' ).text( '✓ Saved' );
+					setTimeout( function () {
+						$btn.hide().removeClass( 'is-saved' ).text( 'Save message' );
+					}, 2000 );
+				} else {
+					$btn.addClass( 'is-error' ).text( '✗ Error' ).prop( 'disabled', false );
+				}
+			},
+			'json'
+		).fail( function () {
+			$btn.addClass( 'is-error' ).text( '✗ Failed' ).prop( 'disabled', false );
+		} );
+	} );
+
+	// -------------------------------------------------------------------------
 	// Mark as printed
 	// -------------------------------------------------------------------------
 

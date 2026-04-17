@@ -242,6 +242,37 @@
 	margin: -15px 0 0 64px;
 }
 
+/* --------------------------------------------------------------------------
+   Save message button — appears below the card when text is edited
+   -------------------------------------------------------------------------- */
+
+.wdm-pcard__save-msg {
+	display: none;
+	position: absolute;
+	bottom: -26px;
+	left: 50%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 20px;
+	height: 24px;
+	padding: 2px 12px;
+	cursor: pointer;
+	background: #2271b1;
+	color: #fff;
+	border: none;
+	border-radius: 3px;
+	z-index: 10;
+}
+
+.wdm-pcard__save-msg.is-saved {
+	background: #00a504;
+}
+
+.wdm-pcard__save-msg.is-error {
+	background: #d63638;
+}
+
 /* ==========================================================================
    PRINT MEDIA — clean layout for window.print()
    ========================================================================== */
@@ -269,9 +300,10 @@
 		background: #fff !important;
 	}
 
-	/* Hide font size controls */
+	/* Hide screen-only controls */
 	.wdm-pcard__font-plus,
-	.wdm-pcard__font-minus {
+	.wdm-pcard__font-minus,
+	.wdm-pcard__save-msg {
 		display: none !important;
 	}
 

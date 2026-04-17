@@ -1,10 +1,9 @@
 <?php
 /**
  * Plugin Name: WDM Print Postcards
- * Plugin URI:  https://wdmarket.lv
  * Description: Print postcard labels for WooCommerce orders. Adds a Print Cards tab to the Postcards admin page.
  * Version:     1.0.0
- * Author:      WD Market
+ * Author:      Mash
  * Text Domain: wdm-print-postcards
  * Requires Plugins: woocommerce
  *
